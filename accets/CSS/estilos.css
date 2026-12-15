@@ -1,78 +1,116 @@
 * {
-    margin: 0px;
-    padding: 0px;
+    margin: 0;
+    padding: 0;
     box-sizing: border-box;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
 
 body {
-    background-color: #f0f2f5;
+    min-height: 100vh;
     display: flex;
     justify-content: center; /*horizontal*/
-    align-items: center;
-    min-height: 100vh;
-    padding: 20px;
+    align-items: flex-start;
+    padding: 28px 16px;
+    background:
+        radial-gradient(ellipse at 12% 12%, rgba(86, 145, 207, 0.3), transparent 34%),
+        linear-gradient(135deg, #10243d 0%, #1c4772 55%, #2862a0 100%);
 }
 
 .contenedor-formulario {
+    margin: auto;
+    padding: 36px 40px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 20px;
     background-color: #ffffff;
-    padding: 30px 40px;
-    border-radius: 16px;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 24px 70px rgba(9, 25, 45, 0.26);
     width: 100%;
     max-width: 600px;
 }
 
 h2 {
-    color: #1a1a1a;
-    margin-bottom: 24px;
-    font-size: 26px;
-    text-align: center;
-    border-bottom:2px solid #eaeaea;
-    padding-bottom: 12px;
+    margin-bottom: 10px;
+    color: #172b45;
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
 }
 
-.grupo-input{
-    margin-bottom: 18px;
+.contenedor-formulario > p:not(.texto-cambio) {
+    margin-bottom: 24px;
+    color: #718096;
+    font-size: 14px;
+}
+
+.grupo-input {
+    margin-bottom: 17px;
     display: flex;
     flex-direction: column;
 }
 
 .grupo-input label {
-    font-weight: 600;
-    font-size: 14px;
-    color: #333333;
-    margin-bottom: 6px;
+    margin-bottom: 7px;
+    color: #34445a;
+    font-size: 13px;
+    font-weight: 650;
 }
 
 input, select {
-    padding: 12px;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid #d9e1eb;
+    border-radius: 9px;
+    outline: none;
+    background-color: #fbfcfe;
+    color: #26364a;
     font-size: 15px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.grupo-input input::placeholder {
+    color: #a0acba;
+}
+
+.grupo-input input:focus,
+.grupo-input select:focus {
+    border-color: #3976b5;
+    outline: none;
     background-color: #fff;
-    transition: all 0.3s ease;
+    box-shadow: 0 0 0 4px rgba(57, 118, 181, 0.13);
+}
+
+.grupo-input input[type="radio"] {
+    width: auto;
+    margin-right: 7px;
+    accent-color: #2862a0;
+}
+
+.grupo-input > label:has(input[type="radio"]) {
+    display: flex;
+    align-items: center;
+    margin: 2px 0;
+    color: #526174;
+    font-weight: 500;
 }
 
 .grupo-botones {
     display: flex;
-    gap: 12px;
-    margin-top: 25px;
+    gap: 10px;
+    margin-top: 24px;
 }
 
 button {
     flex: 1;
-    padding: 12px;
+    padding: 12px 14px;
     border: none;
-    border-radius: 8px;
-    font-size: 16px;
-    font-weight: 600;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 650;
     cursor: pointer;
-    transition: background-color 0.2s ease, transform 0.1s ease;
+    transition: background-color 0.2s ease, transform 0.1s ease, box-shadow 0.2s ease;
 }
 
 button:active {
-    transform: scale(0.98);
+    transform: translateY(1px);
 }
 
 button:first-child {
@@ -81,41 +119,54 @@ button:first-child {
 }
 
 button:first-child:hover {
-    background-color: #2862a0;
-}
-button:last-child {
-    background-color: #f3f4f6;
-    color: #4b5563;
-}
-button:last-child:hover {
-    background-color: #e5e7eb;
-}
-input, select {
-    padding: 10px;
-    border: 1px solid #000000;
-    border-radius: 5px;
-    font-size: 15px;
+    background-color: #204f82;
+    box-shadow: 0 5px 12px rgba(40, 98, 160, 0.2);
 }
 
-input:focus, select:focus {
-    border-color:#2862a0;
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+button:last-child {
+    background-color: #f0f3f7;
+    color: #526174;
+}
+
+button:last-child:hover {
+    background-color: #e5eaf0;
 }
 
 .texto-cambio {
-    margin-top: 20px;
+    margin-top: 23px;
+    margin-bottom: 0;
     text-align: center;
     font-size: 14px;
-    color: #4b5563;
+    color: #718096;
 }
 
 .texto-cambio a {
     color: #2862a0;
-    font-weight: 600;
+    font-weight: 700;
     text-decoration: none;
 }
 
 .texto-cambio a:hover {
     text-decoration: underline;
+}
+
+#mensajeLogin,
+#mensajeRegistro {
+    color: #b42318;
+    font-size: 14px;
+}
+
+@media (max-width: 575.98px) {
+    body {
+        padding: 16px 12px;
+    }
+
+    .contenedor-formulario {
+        padding: 28px 22px;
+        border-radius: 16px;
+    }
+
+    .grupo-botones {
+        flex-direction: column;
+    }
 }
