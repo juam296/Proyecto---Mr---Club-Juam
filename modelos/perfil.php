@@ -61,16 +61,20 @@ try {
 
     $datos = [
         "documento" => validarCampoPerfil($datosRecibidos, "documento", 20),
-        "nombres" => validarCampoPerfil($datosRecibidos, "nombres", 100),
-        "apellidos" => validarCampoPerfil($datosRecibidos, "apellidos", 100),
+        "nombres" => validarCampoPerfil($datosRecibidos, "nombres", 50),
+        "apellidos" => validarCampoPerfil($datosRecibidos, "apellidos", 50),
         "fechaNacimiento" => validarCampoPerfil($datosRecibidos, "fechaNacimiento", 10),
         "genero" => validarCampoPerfil($datosRecibidos, "genero", 20),
         "direccionResidencia" => validarCampoPerfil($datosRecibidos, "direccionResidencia", 100),
         "ciudad" => validarCampoPerfil($datosRecibidos, "ciudad", 50),
         "telefono" => validarCampoPerfil($datosRecibidos, "telefono", 20),
-        "email" => validarCampoPerfil($datosRecibidos, "email", 150)
+        "email" => validarCampoPerfil($datosRecibidos, "email", 100)
     ];
 
+    if (!preg_match('/^[1-9]\d{0,18}$/', $datos["documento"])
+        || (strlen($datos["documento"]) === 19 && strcmp($datos["documento"], "9223372036854775807") > 0)) {
+        throw new InvalidArgumentException("El documento debe contener solo números y ser válido.");
+    }
     if (!filter_var($datos["email"], FILTER_VALIDATE_EMAIL)) {
         throw new InvalidArgumentException("El correo electrónico no es válido.");
     }
