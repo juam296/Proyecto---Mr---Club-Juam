@@ -1,0 +1,89 @@
+.perfil-main {
+    max-width: 900px;
+    padding-top: 40px;
+    padding-bottom: 56px;
+}
+
+.perfil-card {
+    padding: 28px;
+    border: 1px solid #e5ebf1;
+    border-radius: 15px;
+    background: #fff;
+    box-shadow: 0 4px 14px rgba(30, 55, 80, 0.045);
+}
+
+.perfil-card h2 {
+    margin-bottom: 24px;
+    color: #183653;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.perfil-card .form-label {
+    margin-bottom: 6px;
+    color: #34445a;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.perfil-card .form-control,
+.perfil-card .form-select {
+    min-height: 43px;
+    border-color: #d9e1eb;
+    border-radius: 9px;
+    color: #26384a;
+}
+
+.perfil-card .form-control:focus,
+.perfil-card .form-select:focus {
+    border-color: #3976ad;
+    box-shadow: 0 0 0 3px rgba(57, 118, 173, 0.14);
+}
+
+.perfil-mensaje {
+    min-height: 24px;
+    margin: 18px 0 12px;
+    color: #536477;
+    font-size: 14px;
+}
+
+.perfil-mensaje.error {
+    color: #b42318;
+}
+
+.perfil-mensaje.exito {
+    color: #258052;
+}
+
+.perfil-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.btn-guardar {
+    border-radius: 9px;
+    padding: 10px 16px;
+    background: #2862a0;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.btn-guardar:hover:not(:disabled) {
+    background: #204f82;
+    color: #fff;
+}
+
+.btn-guardar:disabled {
+    opacity: 0.65;
+}
+
+@media (max-width: 575.98px) {
+    .perfil-main {
+        padding-top: 24px;
+    }
+
+    .perfil-card {
+        padding: 20px;
+    }
+}
