@@ -38,7 +38,7 @@ function mostrarAsociados() {
     if (asociados.length === 0) {
         const fila = document.createElement("tr");
         const celda = document.createElement("td");
-        celda.colSpan = esAdministrador ? 6 : 5;
+        celda.colSpan = esAdministrador ? 8 : 7;
         celda.className = "text-center py-4 text-muted";
         celda.textContent = "No hay asociados disponibles.";
         fila.append(celda);
@@ -52,6 +52,8 @@ function mostrarAsociados() {
             crearCelda(asociado.nombres),
             crearCelda(asociado.apellidos),
             crearCelda(asociado.documento),
+            crearCelda(asociado.fechaNacimiento),
+            crearCelda(asociado.direccionResidencia),
             crearCelda(asociado.email),
             crearCelda(asociado.telefono)
         );
@@ -119,19 +121,39 @@ async function eliminarAsociado(asociado) {
 
 function abrirEdicion(asociado) {
     formularioAsociados.reset();
+    document.getElementById("camposCreacionAsociado").classList.add("d-none");
+    deshabilitarCamposCreacion(false);
     document.getElementById("idAsociado").value = asociado.idAsociado;
     document.getElementById("nombres").value = asociado.nombres;
     document.getElementById("apellidos").value = asociado.apellidos;
     document.getElementById("documento").value = asociado.documento;
     document.getElementById("email").value = asociado.email;
     document.getElementById("telefono").value = asociado.telefono;
+    document.getElementById("fechaNacimiento").value = asociado.fechaNacimiento ?? "";
+    document.getElementById("direccionResidencia").value = asociado.direccionResidencia ?? "";
     document.getElementById("tituloModalAsociado").textContent = "Editar asociado";
     document.getElementById("guardarAsociado").textContent = "Guardar cambios";
     modalAsociado.show();
 }
 
 function nuevoAsociado() {
-    window.location.href = "../vista/registro.html";
+    formularioAsociados.reset();
+    document.getElementById("idAsociado").value = "";
+    document.getElementById("camposCreacionAsociado").classList.remove("d-none");
+    deshabilitarCamposCreacion(true);
+    document.getElementById("tituloModalAsociado").textContent = "Nuevo asociado";
+    document.getElementById("guardarAsociado").textContent = "Guardar asociado";
+    modalAsociado.show();
+}
+
+function deshabilitarCamposCreacion(activo) {
+    [
+        "genero",
+        "ciudad",
+        "contraseñaAsociado"
+    ].forEach((id) => {
+        document.getElementById(id).required = activo;
+    });
 }
 
 formularioAsociados.addEventListener("submit", async (evento) => {
@@ -139,19 +161,32 @@ formularioAsociados.addEventListener("submit", async (evento) => {
     const idAsociado = document.getElementById("idAsociado").value;
 
     const datos = {
-        idAsociado: Number(idAsociado),
         nombres: document.getElementById("nombres").value.trim(),
         apellidos: document.getElementById("apellidos").value.trim(),
         documento: document.getElementById("documento").value.trim(),
         email: document.getElementById("email").value.trim(),
-        telefono: document.getElementById("telefono").value.trim()
+        telefono: document.getElementById("telefono").value.trim(),
+        fechaNacimiento: document.getElementById("fechaNacimiento").value,
+        direccionResidencia: document.getElementById("direccionResidencia").value.trim()
     };
 
+    if (idAsociado) {
+        datos.idAsociado = Number(idAsociado);
+    } else {
+        datos.fechaNacimiento = document.getElementById("fechaNacimiento").value;
+        datos.genero = document.getElementById("genero").value;
+        datos.direccionResidencia = document.getElementById("direccionResidencia").value.trim();
+        datos.ciudad = document.getElementById("ciudad").value.trim();
+        datos.contraseña = document.getElementById("contraseñaAsociado").value;
+    }
+
     try {
-        await solicitarApi("PUT", datos);
+        await solicitarApi(idAsociado ? "PUT" : "POST", datos);
         modalAsociado.hide();
         await cargarAsociados();
-        alert("Asociado actualizado correctamente.");
+        alert(idAsociado
+            ? "Asociado actualizado correctamente."
+            : "Asociado creado correctamente.");
     } catch (error) {
         alert(error.message);
     }

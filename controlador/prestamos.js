@@ -122,6 +122,21 @@ function mostrarPrestamos() {
             const acciones = document.createElement("td");
             acciones.className = "text-nowrap";
 
+            if (prestamo.estado === "Pendiente") {
+                const botonAprobar = document.createElement("button");
+                botonAprobar.type = "button";
+                botonAprobar.className = "btn btn-sm btn-outline-success me-2";
+                botonAprobar.textContent = "Aprobar";
+                botonAprobar.addEventListener("click", () => actualizarEstado(prestamo, "Aprobado"));
+
+                const botonRechazar = document.createElement("button");
+                botonRechazar.type = "button";
+                botonRechazar.className = "btn btn-sm btn-outline-danger me-2";
+                botonRechazar.textContent = "Rechazar";
+                botonRechazar.addEventListener("click", () => actualizarEstado(prestamo, "Rechazado"));
+                acciones.append(botonAprobar, botonRechazar);
+            }
+
             const botonEditar = document.createElement("button");
             botonEditar.type = "button";
             botonEditar.className = "btn btn-sm btn-outline-primary me-2";
@@ -153,9 +168,25 @@ async function cargarPrestamos() {
 
         const botonNuevo = document.getElementById("nuevoPrestamo");
         const encabezadoAcciones = document.getElementById("encabezadoAcciones");
+        botonNuevo.classList.remove("d-none");
+        const selectorAsociado = document.getElementById("campoAsociado");
+        const campoEstado = document.getElementById("campoEstado");
+        document.getElementById("asociado").required = esAdministrador;
+        document.getElementById("estado").required = esAdministrador;
         if (esAdministrador) {
-            botonNuevo.classList.remove("d-none");
+            botonNuevo.textContent = "Nuevo préstamo";
             encabezadoAcciones.classList.remove("d-none");
+            selectorAsociado.classList.remove("d-none");
+            campoEstado.classList.remove("d-none");
+            if (!botonNuevo.dataset.configurado) {
+                botonNuevo.addEventListener("click", nuevoPrestamo);
+                botonNuevo.dataset.configurado = "true";
+            }
+        } else {
+            botonNuevo.innerHTML = '<i class="bi bi-plus-lg"></i> Solicitar préstamo';
+            selectorAsociado.classList.add("d-none");
+            campoEstado.classList.add("d-none");
+            document.getElementById("estado").value = "Pendiente";
             if (!botonNuevo.dataset.configurado) {
                 botonNuevo.addEventListener("click", nuevoPrestamo);
                 botonNuevo.dataset.configurado = "true";
@@ -179,8 +210,16 @@ function nuevoPrestamo() {
     formularioPrestamo.reset();
     asociadoSeleccionadoId = null;
     document.getElementById("idPrestamo").value = "";
-    document.getElementById("tituloModalPrestamo").textContent = "Nuevo préstamo";
-    document.getElementById("guardarPrestamo").textContent = "Guardar préstamo";
+    document.getElementById("tituloModalPrestamo").textContent = esAdministrador
+        ? "Nuevo préstamo"
+        : "Solicitar préstamo";
+    document.getElementById("guardarPrestamo").textContent = esAdministrador
+        ? "Guardar préstamo"
+        : "Enviar solicitud";
+    document.getElementById("estado").value = "Pendiente";
+    const hoy = new Date();
+    hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+    document.getElementById("fechaPrestamo").value = hoy.toISOString().slice(0, 10);
     obtenerModalPrestamo()?.show();
 }
 
@@ -214,17 +253,39 @@ async function eliminarPrestamo(prestamo) {
     }
 }
 
+async function actualizarEstado(prestamo, estado) {
+    try {
+        await solicitarApi("PUT", {
+            idPrestamo: Number(prestamo.idPrestamo),
+            idAsociado: Number(prestamo.idAsociado),
+            valorPrestamo: Number(prestamo.valorPrestamo),
+            tasaInteres: Number(prestamo.tasaInteres),
+            numeroCuotas: Number(prestamo.numeroCuotas),
+            fechaPrestamo: prestamo.fechaPrestamo,
+            estado
+        });
+        await cargarPrestamos();
+        alert(estado === "Aprobado"
+            ? "Solicitud aprobada."
+            : "Solicitud rechazada.");
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
 formularioPrestamo.addEventListener("submit", async (evento) => {
     evento.preventDefault();
     const idPrestamo = document.getElementById("idPrestamo").value;
-    const idAsociado = Number(document.getElementById("asociado").value);
+    const idAsociado = esAdministrador
+        ? Number(document.getElementById("asociado").value)
+        : null;
     const datos = {
         idAsociado: idAsociado || null,
         valorPrestamo: Number(document.getElementById("valorPrestamo").value),
         tasaInteres: Number(document.getElementById("tasaInteres").value),
         numeroCuotas: Number(document.getElementById("numeroCuotas").value),
         fechaPrestamo: document.getElementById("fechaPrestamo").value,
-        estado: document.getElementById("estado").value
+        estado: esAdministrador ? document.getElementById("estado").value : "Pendiente"
     };
 
     if (idPrestamo) {
@@ -235,7 +296,11 @@ formularioPrestamo.addEventListener("submit", async (evento) => {
         await solicitarApi(idPrestamo ? "PUT" : "POST", datos);
         obtenerModalPrestamo()?.hide();
         await cargarPrestamos();
-        alert(idPrestamo ? "Préstamo actualizado correctamente." : "Préstamo creado correctamente.");
+        alert(idPrestamo
+            ? "Préstamo actualizado correctamente."
+            : esAdministrador
+                ? "Préstamo creado correctamente."
+                : "Solicitud enviada para aprobación.");
     } catch (error) {
         alert(error.message);
     }

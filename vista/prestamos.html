@@ -86,7 +86,7 @@
                         <div class="modal-body">
                             <input type="hidden" id="idPrestamo" value="" />
 
-                            <div class="mb-3">
+                            <div id="campoAsociado" class="mb-3 d-none">
                                 <label for="asociado" class="form-label">Asociado</label>
                                 <select class="form-select" id="asociado" required>
                                     <option value="">Seleccione un asociado</option>
@@ -94,7 +94,7 @@
                             </div>
                             <div class="mb-3">
                                 <label for="valorPrestamo" class="form-label">Valor del préstamo</label>
-                                <input type="number" class="form-control" id="valorPrestamo" min="1" step="0.01" required />
+                                <input type="number" class="form-control" id="valorPrestamo" min="1" max="80000000" step="0.01" required />
                             </div>
                             <div class="mb-3">
                                 <label for="tasaInteres" class="form-label">Tasa de interés (%)</label>
@@ -108,12 +108,14 @@
                                 <label for="fechaPrestamo" class="form-label">Fecha del préstamo</label>
                                 <input type="date" class="form-control" id="fechaPrestamo" required />
                             </div>
-                            <div class="mb-3">
+                            <div id="campoEstado" class="mb-3 d-none">
                                 <label for="estado" class="form-label">Estado</label>
                                 <select class="form-select" id="estado" required>
                                     <option value="Pendiente">Pendiente</option>
+                                    <option value="Aprobado">Aprobado</option>
                                     <option value="Pagado">Pagado</option>
                                     <option value="En mora">En mora</option>
+                                    <option value="Rechazado">Rechazado</option>
                                 </select>
                             </div>
                         </div>

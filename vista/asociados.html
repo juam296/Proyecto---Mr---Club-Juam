@@ -44,6 +44,8 @@
                                 <th scope="col">Nombres</th>
                                 <th scope="col">Apellidos</th>
                                 <th scope="col">Documento</th>
+                                <th scope="col">Fecha de nacimiento</th>
+                                <th scope="col">Dirección</th>
                                 <th scope="col">Email</th>
                                 <th scope="col">Telefono</th>
                                 <th id="encabezadoAcciones" class="d-none" scope="col">
@@ -53,7 +55,7 @@
                         </thead>
                         <tbody id="listaAsociados">
                             <tr>
-                                <td colspan="5" class="text-center py-4">
+                                <td colspan="7" class="text-center py-4">
                                     Cargando asociados...
                                 </td>
                             </tr>
@@ -111,6 +113,32 @@
                             <div class="mb-3">
                                 <label for="telefono" class="form-label">Telefono</label>
                                 <input type="text" class="form-control" id="telefono" maxlength="20" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="fechaNacimiento" class="form-label">Fecha de nacimiento</label>
+                                <input type="date" class="form-control" id="fechaNacimiento" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="direccionResidencia" class="form-label">Dirección de residencia</label>
+                                <input type="text" class="form-control" id="direccionResidencia" maxlength="100" required />
+                            </div>
+                            <div id="camposCreacionAsociado" class="d-none">
+                                <div class="mb-3">
+                                    <label for="genero" class="form-label">Género</label>
+                                    <select class="form-select" id="genero">
+                                        <option value="Masculino">Masculino</option>
+                                        <option value="Femenino">Femenino</option>
+                                        <option value="Otro">Otro</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="ciudad" class="form-label">Ciudad</label>
+                                    <input type="text" class="form-control" id="ciudad" maxlength="50" />
+                                </div>
+                                <div class="mb-3">
+                                    <label for="contraseñaAsociado" class="form-label">Contraseña</label>
+                                    <input type="password" class="form-control" id="contraseñaAsociado" maxlength="250" />
+                                </div>
                             </div>
                         </div>
 

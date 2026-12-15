@@ -50,31 +50,181 @@ try{
         throw new Exception("Metodo HTTP no permitido");
     }
 
-    if($metodo !== "GET" && $_SESSION["rol"] !== "admin"){
+    if(in_array($metodo, ["PUT", "DELETE"], true) && strtolower($_SESSION["rol"]) !== "admin"){
         http_response_code(403);
         throw new Exception("No tienes permisos para realizar esta acción");
     }
 
     require_once __DIR__ . "/Actividad.php";
     $actividad = new Actividad();
+    $conexion = (new Conexion())->conectar();
+
+    $consultaAsociado = $conexion->prepare(
+        "SELECT idAsociado FROM asociados WHERE documento = :documento"
+    );
+    $consultaAsociado->execute([':documento' => $_SESSION['documento']]);
+    $idAsociadoSesion = $consultaAsociado->fetchColumn();
 
     switch($metodo){
         case "GET":
+            $actividades = $actividad->obtenerActividades();
+            foreach ($actividades as &$actividadItem) {
+                $consultaParticipantes = $conexion->prepare(
+                    "SELECT COUNT(*) FROM actividades_asociado WHERE idActividad = :idActividad"
+                );
+                $consultaParticipantes->execute([':idActividad' => $actividadItem['idActividad']]);
+                $actividadItem['cantidadParticipantes'] = (int) $consultaParticipantes->fetchColumn();
+
+                $participa = false;
+                if ($idAsociadoSesion) {
+                    $consultaParticipa = $conexion->prepare(
+                        "SELECT 1 FROM actividades_asociado
+                         WHERE idActividad = :idActividad AND idAsociado = :idAsociado"
+                    );
+                    $consultaParticipa->execute([
+                        ':idActividad' => $actividadItem['idActividad'],
+                        ':idAsociado' => $idAsociadoSesion
+                    ]);
+                    $participa = (bool) $consultaParticipa->fetchColumn();
+                }
+                $actividadItem['participa'] = $participa;
+            }
+            unset($actividadItem);
             $resultado= [
                 "success" => true,
                 "rol" => $_SESSION["rol"],
-                "actividades" => $actividad->obteneractividades()
+                "actividades" => $actividades
             ];
             http_response_code(200);
             break;
         case "POST":
-            $datos = validarActividad(leerDatos());
-            $actividad->guardar($datos);
-            $resultado = [
-                "success" => true,
-                "message" => "Actividad creada exitosamente"
-            ];
-            http_response_code(201);
+            $datosRecibidos = leerDatos();
+            $accion = $datosRecibidos['accion'] ?? null;
+
+            if ($accion === 'participar') {
+                if (!$idAsociadoSesion) {
+                    http_response_code(400);
+                    throw new Exception("No se encontró el asociado autenticado.");
+                }
+                $idActividad = validarId($datosRecibidos['idActividad'] ?? null);
+                $actividadExistente = $actividad->obtenerActividadPorId($idActividad);
+                if (!$actividadExistente) {
+                    http_response_code(404);
+                    throw new Exception("No se encontró la actividad.");
+                }
+                if (($actividadExistente['estado'] ?? 'Programada') === 'Finalizada') {
+                    http_response_code(400);
+                    throw new Exception("La actividad ya finalizó.");
+                }
+
+                $conexion->beginTransaction();
+                $consultaParticipacion = $conexion->prepare(
+                    "SELECT 1 FROM actividades_asociado
+                     WHERE idActividad = :idActividad AND idAsociado = :idAsociado"
+                );
+                $consultaParticipacion->execute([
+                    ':idActividad' => $idActividad,
+                    ':idAsociado' => $idAsociadoSesion
+                ]);
+                if ($consultaParticipacion->fetchColumn()) {
+                    $conexion->rollBack();
+                    http_response_code(400);
+                    throw new Exception("Ya estás registrado en esta actividad.");
+                }
+                $consultaRegistrar = $conexion->prepare(
+                    "INSERT INTO actividades_asociado (idAsociado, idActividad)
+                     VALUES (:idAsociado, :idActividad)"
+                );
+                $consultaRegistrar->execute([
+                    ':idAsociado' => $idAsociadoSesion,
+                    ':idActividad' => $idActividad
+                ]);
+                $conexion->commit();
+                $resultado = [
+                    "success" => true,
+                    "mensaje" => "Participación registrada correctamente."
+                ];
+                http_response_code(201);
+            } elseif ($accion === 'finalizar') {
+                if ($_SESSION['rol'] !== 'admin') {
+                    http_response_code(403);
+                    throw new Exception("Solo el administrador puede finalizar actividades.");
+                }
+                $idActividad = validarId($datosRecibidos['idActividad'] ?? null);
+                $totalRecaudado = filter_var(
+                    $datosRecibidos['totalRecaudado'] ?? null,
+                    FILTER_VALIDATE_FLOAT
+                );
+                if ($totalRecaudado === false || $totalRecaudado < 0) {
+                    http_response_code(400);
+                    throw new Exception("El total recaudado no es válido.");
+                }
+
+                $actividadExistente = $actividad->obtenerActividadPorId($idActividad);
+                if (!$actividadExistente) {
+                    http_response_code(404);
+                    throw new Exception("No se encontró la actividad.");
+                }
+                if (($actividadExistente['estado'] ?? 'Programada') === 'Finalizada') {
+                    http_response_code(400);
+                    throw new Exception("La actividad ya fue finalizada.");
+                }
+
+                $conexion->beginTransaction();
+                $consultaParticipantes = $conexion->prepare(
+                    "SELECT idParticipacion FROM actividades_asociado WHERE idActividad = :idActividad"
+                );
+                $consultaParticipantes->execute([':idActividad' => $idActividad]);
+                $participantes = $consultaParticipantes->fetchAll(PDO::FETCH_COLUMN);
+
+                $fondoClub = $totalRecaudado * 0.5;
+                $porParticipante = count($participantes) > 0
+                    ? ($totalRecaudado * 0.5) / count($participantes)
+                    : 0;
+
+                $actualizarParticipante = $conexion->prepare(
+                    "UPDATE actividades_asociado
+                     SET valorRecibido = :valorRecibido
+                     WHERE idActividad = :idActividad"
+                );
+                $actualizarParticipante->execute([
+                    ':valorRecibido' => $porParticipante,
+                    ':idActividad' => $idActividad
+                ]);
+                $actualizarActividad = $conexion->prepare(
+                    "UPDATE actividades
+                     SET totalRecaudado = :totalRecaudado,
+                         fondoClub = :fondoClub,
+                         estado = 'Finalizada'
+                     WHERE idActividad = :idActividad"
+                );
+                $actualizarActividad->execute([
+                    ':totalRecaudado' => $totalRecaudado,
+                    ':fondoClub' => $fondoClub,
+                    ':idActividad' => $idActividad
+                ]);
+                $conexion->commit();
+
+                $resultado = [
+                    "success" => true,
+                    "mensaje" => "Actividad finalizada y fondos distribuidos.",
+                    "fondoClub" => $fondoClub,
+                    "porParticipante" => $porParticipante
+                ];
+                http_response_code(200);
+            } else {
+                if (strtolower($_SESSION["rol"]) !== "admin") {
+                    http_response_code(403);
+                    throw new Exception("Solo el administrador puede crear actividades.");
+                }
+                $datos = validarActividad(leerDatos());
+                $actividad->guardar($datos);
+                $resultado = [
+                    "success" => true,
+                    "message" => "Actividad creada exitosamente"
+                ];
+                http_response_code(201);
+            }
             break;
         case "PUT":
             $datos=leerDatos();

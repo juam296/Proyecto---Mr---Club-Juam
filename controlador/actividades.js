@@ -18,7 +18,7 @@ async function solicitarApi(metodo, datos) {
     if (datos) {
         opciones.body = JSON.stringify(datos);
     }
-    const respuesta = await fetch("../Modelos/gestionarActividades.php", opciones);
+    const respuesta = await fetch("../modelos/gestionarActividades.php", opciones);
     const resultado = await respuesta.json();
     if (respuesta.status === 401) {
         window.location.href = "../Vista/login.html";
@@ -46,7 +46,7 @@ async function cargarActividades() {
         if (actividades.length === 0) {
             const fila = document.createElement("tr");
             const celda = document.createElement("td");
-            celda.colSpan = esAdministrador ? 5 : 4;
+            celda.colSpan = esAdministrador ? 7 : 6;
             celda.className = "text-center py-4 text-muted";
             celda.textContent = "No hay actividades disponibles.";
             fila.append(celda);
@@ -60,7 +60,22 @@ async function cargarActividades() {
                 crearCelda(actividad.fechaEvento),
                 crearCelda(actividad.municipio),
                 crearCelda(actividad.totalRecaudado === null ? "Pendiente" : Number(actividad.totalRecaudado).toLocaleString("es-CO", { style: "currency", currency: "COP" })),
+                crearCelda(actividad.cantidadParticipantes ?? 0),
+                crearCelda(actividad.estado ?? "Programada"),
             );
+            if (!esAdministrador) {
+                const participacion = document.createElement("td");
+                const botonParticipar = document.createElement("button");
+                botonParticipar.type = "button";
+                botonParticipar.className = actividad.participa
+                    ? "btn btn-sm btn-success"
+                    : "btn btn-sm btn-outline-success";
+                botonParticipar.textContent = actividad.participa ? "Participando" : "Participar";
+                botonParticipar.disabled = actividad.participa || actividad.estado === "Finalizada";
+                botonParticipar.addEventListener("click", () => participar(actividad));
+                participacion.append(botonParticipar);
+                fila.append(participacion);
+            }
             if (esAdministrador) {
                 const acciones = document.createElement("td");
                 acciones.className = "text-nowrap";
@@ -77,8 +92,17 @@ async function cargarActividades() {
                 botonEliminar.innerHTML = '<i class="bi bi-trash"></i>';
                 botonEliminar.addEventListener("click", () => eliminarActividad(actividad));
 
+                if (actividad.estado !== "Finalizada") {
+                    const botonFinalizar = document.createElement("button");
+                    botonFinalizar.type = "button";
+                    botonFinalizar.className = "btn btn-sm btn-outline-success ms-2";
+                    botonFinalizar.textContent = "Finalizar";
+                    botonFinalizar.addEventListener("click", () => finalizarActividad(actividad));
+                    acciones.append(botonEditar, botonFinalizar, botonEliminar);
+                } else {
+                    acciones.append(botonEditar, botonEliminar);
+                }
 
-                acciones.append(botonEditar, botonEliminar);
                 fila.append(acciones);
             }
             listaactividades.append(fila);
@@ -102,6 +126,51 @@ async function eliminarActividad(actividad) {
         await solicitarApi("DELETE", { idActividad: actividad.idActividad });
         await cargarActividades();
         alert("Se elimino Correctamente");
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+async function participar(actividad) {
+    try {
+        await solicitarApi("POST", {
+            accion: "participar",
+            idActividad: actividad.idActividad
+        });
+        await cargarActividades();
+        alert("Participación registrada correctamente.");
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+async function finalizarActividad(actividad) {
+    const entrada = window.prompt(
+        `Ingrese el total recaudado por "${actividad.nombreActividad}"`,
+        actividad.totalRecaudado ?? ""
+    );
+    if (entrada === null || entrada.trim() === "") {
+        return;
+    }
+
+    const totalRecaudado = Number(entrada);
+    if (!Number.isFinite(totalRecaudado) || totalRecaudado < 0) {
+        alert("El total recaudado no es válido.");
+        return;
+    }
+
+    try {
+        await solicitarApi("POST", {
+            accion: "finalizar",
+            idActividad: actividad.idActividad,
+            totalRecaudado
+        });
+        await cargarActividades();
+        const fondoClub = totalRecaudado * 0.5;
+        alert(`Actividad finalizada. Fondo del club: ${fondoClub.toLocaleString("es-CO", {
+            style: "currency",
+            currency: "COP"
+        })}`);
     } catch (error) {
         alert(error.message);
     }

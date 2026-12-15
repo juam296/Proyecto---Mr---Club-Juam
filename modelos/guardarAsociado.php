@@ -1,8 +1,17 @@
 <?php
+session_start();
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/asociado.php';
 
 try {
+    if (!isset($_SESSION['documento'], $_SESSION['rol'])) {
+        http_response_code(401);
+        throw new Exception("Inicia sesión para realizar esta acción.");
+    }
+    if (strtolower($_SESSION['rol']) !== 'admin') {
+        http_response_code(403);
+        throw new Exception("Solo el administrador puede crear asociados.");
+    }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         http_response_code(405);
         throw new Exception("Metodo HTTP no permitido.");

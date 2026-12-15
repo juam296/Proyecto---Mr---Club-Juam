@@ -51,7 +51,10 @@ class asociado {
     }
 
     public function obtenerAsociados() {
-        $sql = "SELECT idAsociado, documento, nombres, apellidos, telefono, email FROM asociados ORDER BY nombres ASC";
+        $sql = "SELECT idAsociado, documento, nombres, apellidos, fechaNacimiento,
+                       direccionResidencia, telefono, email
+                FROM asociados
+                ORDER BY nombres ASC";
         $consulta = $this->conexion->prepare($sql);
         $consulta->execute();
         return $consulta->fetchAll(PDO::FETCH_ASSOC);
@@ -60,6 +63,8 @@ class asociado {
     public function editar($datos) {
         $sql = "UPDATE asociados
                 SET documento = :documento, nombres = :nombres, apellidos = :apellidos,
+                    fechaNacimiento = :fechaNacimiento,
+                    direccionResidencia = :direccionResidencia,
                     telefono = :telefono, email = :email
                 WHERE idAsociado = :idAsociado";
         $consulta = $this->conexion->prepare($sql);
@@ -68,6 +73,8 @@ class asociado {
             ':documento' => $datos['documento'],
             ':nombres' => $datos['nombres'],
             ':apellidos' => $datos['apellidos'],
+            ':fechaNacimiento' => $datos['fechaNacimiento'],
+            ':direccionResidencia' => $datos['direccionResidencia'],
             ':telefono' => $datos['telefono'],
             ':email' => $datos['email']
         ]);

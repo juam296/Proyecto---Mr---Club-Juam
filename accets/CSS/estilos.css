@@ -102,3 +102,20 @@ input:focus, select:focus {
     outline: none;
     box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
 }
+
+.texto-cambio {
+    margin-top: 20px;
+    text-align: center;
+    font-size: 14px;
+    color: #4b5563;
+}
+
+.texto-cambio a {
+    color: #2862a0;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.texto-cambio a:hover {
+    text-decoration: underline;
+}

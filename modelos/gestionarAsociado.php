@@ -13,7 +13,15 @@ function leerDatosAsociado() {
 }
 
 function validarAsociado($datos) {
-    $campos = ['documento', 'nombres', 'apellidos', 'telefono', 'email'];
+    $campos = [
+        'documento',
+        'nombres',
+        'apellidos',
+        'fechaNacimiento',
+        'direccionResidencia',
+        'telefono',
+        'email'
+    ];
 
     foreach ($campos as $campo) {
         if (!isset($datos[$campo]) || !is_string($datos[$campo]) || trim($datos[$campo]) === "") {
@@ -26,11 +34,22 @@ function validarAsociado($datos) {
         http_response_code(400);
         throw new Exception("El email no es valido.");
     }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $datos['fechaNacimiento'])) {
+        http_response_code(400);
+        throw new Exception("La fecha de nacimiento no es valida.");
+    }
+    $partesFecha = explode('-', $datos['fechaNacimiento']);
+    if (!checkdate((int) $partesFecha[1], (int) $partesFecha[2], (int) $partesFecha[0])) {
+        http_response_code(400);
+        throw new Exception("La fecha de nacimiento no es valida.");
+    }
 
     return [
         'documento' => trim($datos['documento']),
         'nombres' => trim($datos['nombres']),
         'apellidos' => trim($datos['apellidos']),
+        'fechaNacimiento' => trim($datos['fechaNacimiento']),
+        'direccionResidencia' => trim($datos['direccionResidencia']),
         'telefono' => trim($datos['telefono']),
         'email' => trim($datos['email'])
     ];
@@ -52,12 +71,12 @@ try {
     }
 
     $metodo = $_SERVER["REQUEST_METHOD"];
-    if (!in_array($metodo, ["GET", "PUT", "DELETE"], true)) {
+    if (!in_array($metodo, ["GET", "POST", "PUT", "DELETE"], true)) {
         http_response_code(405);
         throw new Exception("Metodo HTTP no permitido.");
     }
 
-    if ($_SESSION["rol"] !== "admin") {
+    if (strtolower($_SESSION["rol"]) !== "admin") {
         http_response_code(403);
         throw new Exception("No tienes permisos para realizar esta accion.");
     }
@@ -72,6 +91,34 @@ try {
                 "rol" => $_SESSION["rol"],
                 "asociados" => $asociado->obtenerAsociados()
             ];
+            break;
+
+        case "POST":
+            $datosRecibidos = leerDatosAsociado();
+            $camposCompletos = [
+                'documento', 'nombres', 'apellidos', 'fechaNacimiento',
+                'genero', 'direccionResidencia', 'ciudad', 'telefono',
+                'email', 'contraseña'
+            ];
+            foreach ($camposCompletos as $campo) {
+                if (!isset($datosRecibidos[$campo]) || trim((string) $datosRecibidos[$campo]) === '') {
+                    http_response_code(400);
+                    throw new Exception("El campo {$campo} es obligatorio.");
+                }
+            }
+            if (!filter_var($datosRecibidos['email'], FILTER_VALIDATE_EMAIL)) {
+                http_response_code(400);
+                throw new Exception("El email no es valido.");
+            }
+
+            require_once __DIR__ . "/asociado.php";
+            $nuevoAsociado = new asociado($datosRecibidos);
+            if (!$nuevoAsociado->guardar()) {
+                http_response_code(500);
+                throw new Exception("No se pudo crear el asociado.");
+            }
+            $resultado = ["success" => true, "mensaje" => "Asociado creado correctamente"];
+            http_response_code(201);
             break;
 
         case "PUT":

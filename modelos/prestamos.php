@@ -15,7 +15,7 @@ class Prestamo
         $this->conexion = $conexionDB->conectar();
     }
 
-    public function obtenerPrestamos()
+    public function obtenerPrestamos($documento = null)
     {
         $sql = "SELECT p.idPrestamo,
                p.idAsociado,
@@ -26,10 +26,15 @@ class Prestamo
                        p.fechaPrestamo,
                        p.estado
                 FROM prestamos p
-                INNER JOIN asociados a ON a.idAsociado = p.idAsociado
-                ORDER BY p.fechaPrestamo DESC";
+                INNER JOIN asociados a ON a.idAsociado = p.idAsociado";
+        $parametros = [];
+        if ($documento !== null) {
+            $sql .= " WHERE a.documento = :documento";
+            $parametros[':documento'] = $documento;
+        }
+        $sql .= " ORDER BY p.fechaPrestamo DESC";
         $consulta = $this->conexion->prepare($sql);
-        $consulta->execute();
+        $consulta->execute($parametros);
         return $consulta->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -112,6 +117,71 @@ class Prestamo
         $consulta->execute([':idAsociado' => $idAsociado]);
         return (bool) $consulta->fetchColumn();
     }
+
+    public function obtenerIdAsociadoPorDocumento($documento)
+    {
+        $consulta = $this->conexion->prepare(
+            "SELECT idAsociado FROM asociados WHERE documento = :documento"
+        );
+        $consulta->execute([':documento' => $documento]);
+        return $consulta->fetchColumn();
+    }
+
+    public function bloquearAsociado($idAsociado)
+    {
+        $consulta = $this->conexion->prepare(
+            "SELECT idAsociado FROM asociados WHERE idAsociado = :idAsociado FOR UPDATE"
+        );
+        $consulta->execute([':idAsociado' => $idAsociado]);
+        return (bool) $consulta->fetchColumn();
+    }
+
+    public function iniciarTransaccion()
+    {
+        $this->conexion->beginTransaction();
+    }
+
+    public function confirmarTransaccion()
+    {
+        $this->conexion->commit();
+    }
+
+    public function revertirTransaccion()
+    {
+        if ($this->conexion->inTransaction()) {
+            $this->conexion->rollBack();
+        }
+    }
+
+    public function validarLimites($idAsociado, $valorPrestamo, $idPrestamo = null)
+    {
+        $sql = "SELECT COUNT(*) AS cantidad,
+                       COALESCE(SUM(valorPrestamo), 0) AS total
+                FROM prestamos
+                WHERE idAsociado = :idAsociado
+                  AND estado IN ('Pendiente', 'Aprobado', 'En mora')";
+        $parametros = [':idAsociado' => $idAsociado];
+
+        if ($idPrestamo !== null) {
+            $sql .= " AND idPrestamo <> :idPrestamo";
+            $parametros[':idPrestamo'] = $idPrestamo;
+        }
+
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute($parametros);
+        $limites = $consulta->fetch(PDO::FETCH_ASSOC);
+        $cantidad = (int) $limites['cantidad'];
+        $total = (float) $limites['total'];
+
+        if ($cantidad >= 3) {
+            http_response_code(400);
+            throw new Exception('El asociado ya tiene 3 préstamos activos.');
+        }
+        if (($total + $valorPrestamo) > 80000000) {
+            http_response_code(400);
+            throw new Exception('Los préstamos activos del asociado no pueden superar $80.000.000.');
+        }
+    }
 }
 
 function leerDatos()
@@ -166,9 +236,9 @@ function validarPrestamo($datos)
         http_response_code(400);
         throw new Exception('El asociado es obligatorio.');
     }
-    if ($valorPrestamo === false || $valorPrestamo <= 0) {
+    if ($valorPrestamo === false || $valorPrestamo <= 0 || $valorPrestamo > 80000000) {
         http_response_code(400);
-        throw new Exception('El valor del préstamo no es válido.');
+        throw new Exception('El valor del préstamo debe ser mayor que cero y no superar $80.000.000.');
     }
     if ($tasaInteres === false || $tasaInteres < 0) {
         http_response_code(400);
@@ -188,7 +258,7 @@ function validarPrestamo($datos)
         throw new Exception('La fecha del préstamo no es válida.');
     }
 
-    $estadosPermitidos = ['Pendiente', 'Pagado', 'En mora'];
+    $estadosPermitidos = ['Pendiente', 'Aprobado', 'Pagado', 'En mora', 'Rechazado'];
     if (!in_array($estado, $estadosPermitidos, true)) {
         http_response_code(400);
         throw new Exception('El estado del préstamo no es válido.');
@@ -219,7 +289,12 @@ try {
         throw new Exception('Método HTTP no permitido.');
     }
 
-    if ($metodo !== 'GET' && $_SESSION['rol'] !== 'admin') {
+    $rol = strtolower($_SESSION['rol']);
+    if (in_array($metodo, ['PUT', 'DELETE'], true) && $rol !== 'admin') {
+        http_response_code(403);
+        throw new Exception('No tienes permisos para realizar esta acción.');
+    }
+    if ($metodo === 'POST' && !in_array($rol, ['admin', 'asociado'], true)) {
         http_response_code(403);
         throw new Exception('No tienes permisos para realizar esta acción.');
     }
@@ -230,32 +305,66 @@ try {
         case 'GET':
             $resultado = [
                 'success' => true,
-                'rol' => $_SESSION['rol'],
-                'prestamos' => $prestamo->obtenerPrestamos()
+                'rol' => $rol,
+                'prestamos' => $rol === 'admin'
+                    ? $prestamo->obtenerPrestamos()
+                    : $prestamo->obtenerPrestamos($_SESSION['documento'])
             ];
             break;
 
         case 'POST':
         case 'PUT':
-            $datos = validarPrestamo(leerDatos());
+            $datosRecibidos = leerDatos();
+            if ($metodo === 'POST' && $rol !== 'admin') {
+                $idAsociadoSesion = $prestamo->obtenerIdAsociadoPorDocumento($_SESSION['documento']);
+                if (!$idAsociadoSesion) {
+                    http_response_code(404);
+                    throw new Exception('No se encontró el asociado autenticado.');
+                }
+                $datosRecibidos['idAsociado'] = $idAsociadoSesion;
+                $datosRecibidos['estado'] = 'Pendiente';
+            }
+
+            if ($metodo === 'PUT') {
+                $datosRecibidos['idPrestamo'] = validarId($datosRecibidos['idPrestamo'] ?? null);
+            }
+            $datos = validarPrestamo($datosRecibidos);
             if (!$prestamo->existeAsociado($datos['idAsociado'])) {
                 http_response_code(400);
                 throw new Exception('El asociado seleccionado no existe.');
             }
 
             if ($metodo === 'POST') {
+                $prestamo->iniciarTransaccion();
+                if (!$prestamo->bloquearAsociado($datos['idAsociado'])) {
+                    throw new Exception('El asociado seleccionado no existe.');
+                }
+                if (in_array($datos['estado'], ['Pendiente', 'Aprobado', 'En mora'], true)) {
+                    $prestamo->validarLimites($datos['idAsociado'], $datos['valorPrestamo']);
+                }
                 $prestamo->guardar($datos);
+                $prestamo->confirmarTransaccion();
                 $resultado = [
                     'success' => true,
-                    'mensaje' => 'Préstamo creado correctamente.'
+                    'mensaje' => $rol === 'admin'
+                        ? 'Préstamo creado correctamente.'
+                        : 'Solicitud de préstamo enviada para aprobación.'
                 ];
                 http_response_code(201);
             } else {
-                $datos['idPrestamo'] = validarId($datos['idPrestamo'] ?? null);
+                $prestamo->iniciarTransaccion();
+                if (!$prestamo->bloquearAsociado($datos['idAsociado'])) {
+                    throw new Exception('El asociado seleccionado no existe.');
+                }
+                if (in_array($datos['estado'], ['Pendiente', 'Aprobado', 'En mora'], true)) {
+                    $prestamo->validarLimites($datos['idAsociado'], $datos['valorPrestamo'], $datos['idPrestamo']);
+                }
                 if (!$prestamo->editar($datos)) {
+                    $prestamo->revertirTransaccion();
                     http_response_code(404);
                     throw new Exception('No se encontró el préstamo.');
                 }
+                $prestamo->confirmarTransaccion();
                 $resultado = [
                     'success' => true,
                     'mensaje' => 'Préstamo actualizado correctamente.'
@@ -279,12 +388,18 @@ try {
 
     echo json_encode($resultado);
 } catch (PDOException $e) {
+    if (isset($prestamo)) {
+        $prestamo->revertirTransaccion();
+    }
     http_response_code(500);
     echo json_encode([
         'success' => false,
         'message' => 'Error en la base de datos: ' . $e->getMessage()
     ]);
 } catch (Exception $e) {
+    if (isset($prestamo)) {
+        $prestamo->revertirTransaccion();
+    }
     echo json_encode([
         'success' => false,
         'message' => $e->getMessage()
